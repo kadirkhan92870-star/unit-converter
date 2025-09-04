@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Unit Converter</title>
+  <style>
+    body{
+      font-family:Arial,Helvetica,sans-serif;
+      background:#f5f7fb;
+      margin:0;
+      padding:24px
+    }
+    .app{
+      max-width:520px;
+      margin:0 auto;
+      background:#fff;
+      border-radius:14px;
+      box-shadow:0 10px 30px rgba(0,0,0,.08);
+      padding:20px
+    }
+    h1{
+      font-size:22px;
+      margin:6px 0 16px;
+      text-align:center
+    }
+    .row{display:flex;gap:10px;margin:10px 0}
+    input,select,button{
+      flex:1;
+      padding:12px;
+      border:1px solid #e5e7eb;
+      border-radius:10px;
+      font-size:16px
+    }
+    button{
+      cursor:pointer;
+      border:none;
+      background:#2563eb;
+      color:#fff;
+      font-weight:600
+    }
+    .result{
+      margin-top:14px;
+      font-size:18px;
+      font-weight:700;
+      text-align:center
+    }
+    .hint{
+      font-size:12px;
+      color:#6b7280;
+      text-align:center;
+      margin-top:6px
+    }
+    .split{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:10px
+    }
+    footer{
+      margin-top:14px;
+      text-align:center;
+      font-size:12px;
+      color:#9ca3af
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>🔁 यूनिट कन्वर्टर</h1>
+
+    <!-- Category -->
+    <div class="row">
+      <select id="category">
+        <option value="length">लंबाई (Length)</option>
+        <option value="weight">वज़न (Weight)</option>
+        <option value="temp">तापमान (Temperature)</option>
+      </select>
+    </div>
+
+    <!-- Value + From/To -->
+    <div class="row">
+      <input type="number" id="value" placeholder="मान दर्ज करें (e.g., 12.5)" />
+    </div>
+
+    <div class="row split">
+      <select id="from"></select>
+      <select id="to"></select>
+    </div>
+
+    <div class="row">
+      <button onclick="convert()">Convert</button>
+    </div>
+
+    <div class="result" id="result">परिणाम यहाँ दिखेगा</div>
+    <div class="hint" id="hint"></div>
+
+    <footer>Mobile-friendly · Offline works</footer>
+  </div>
+
+  <script>
+    // Options for each category
+    const options = {
+      length: [
+        {k:"mm", n:"Millimeter (mm)"},
+        {k:"cm", n:"Centimeter (cm)"},
+        {k:"m",  n:"Meter (m)"},
+        {k:"km", n:"Kilometer (km)"},
+        {k:"in", n:"Inch (in)"},
+        {k:"ft", n:"Foot (ft)"}
+      ],
+      weight: [
+        {k:"g",  n:"Gram (g)"},
+        {k:"kg", n:"Kilogram (kg)"},
+        {k:"lb", n:"Pound (lb)"}
+      ],
+      temp: [
+        {k:"C", n:"Celsius (°C)"},
+        {k:"F", n:"Fahrenheit (°F)"},
+        {k:"K", n:"Kelvin (K)"}
+      ]
+    };
+
+    // Base factors (to base unit: m for length, kg for weight)
+    const lengthToM = { mm:0.001, cm:0.01, m:1, km:1000, in:0.0254, ft:0.3048 };
+    const weightToKg = { g:0.001, kg:1, lb:0.45359237 };
+
+    const categoryEl = document.getElementById("category");
+    const fromEl = document.getElementById("from");
+    const toEl = document.getElementById("to");
+    const valueEl = document.getElementById("value");
+    const resultEl = document.getElementById("result");
+    const hintEl = document.getElementById("hint");
+
+    function fillUnits(cat){
+      fromEl.innerHTML = "";
+      toEl.innerHTML = "";
+      for(const opt of options[cat]){
+        const o1 = document.createElement("option");
+        o1.value = opt.k; o1.textContent = opt.n;
+        const o2 = o1.cloneNode(true);
+        fromEl.appendChild(o1); toEl.appendChild(o2);
+      }
+      // sensible defaults
+      if(cat==="length"){ fromEl.value="m"; toEl.value="ft"; }
+      if(cat==="weight"){ fromEl.value="kg"; toEl.value="lb"; }
+      if(cat==="temp"){ fromEl.value="C"; toEl.value="F"; }
+      updateHint();
+    }
+
+    function updateHint(){
+      const cat = categoryEl.value;
+      hintEl.textContent =
+        cat==="length" ? "बेस: मीटर (m)" :
+        cat==="weight" ? "बेस: किलोग्राम (kg)" :
+        "तापमान में सीधी फैक्टर कन्वर्ज़न नहीं होती";
+    }
+
+    categoryEl.addEventListener("change", ()=> fillUnits(categoryEl.value));
+
+    function convert(){
+      const cat = categoryEl.value;
+      const val = parseFloat(valueEl.value);
+      const from = fromEl.value, to = toEl.value;
+      if(isNaN(val)){ resultEl.textContent = "कृपया सही मान दर्ज करें."; return; }
+
+      let out;
+      if(cat==="length"){
+        out = val * lengthToM[from] / lengthToM[to];
+      } else if(cat==="weight"){
+        out = val * weightToKg[from] / weightToKg[to];
+      } else {
+        out = convertTemp(val, from, to);
+      }
+      resultEl.textContent = `${val} ${label(from)} = ${Number(out.toFixed(4))} ${label(to)}`;
+    }
+
+    function label(key){
+      const cat = categoryEl.value;
+      const found = options[cat].find(o=>o.k===key);
+      return found ? found.n.split(" ")[0] : key;
+    }
+
+    function convertTemp(v, from, to){
+      // Normalize to Celsius
+      let c;
+      if(from==="C") c = v;
+      else if(from==="F") c = (v - 32) * 5/9;
+      else if(from==="K") c = v - 273.15;
+
+      // Celsius to target
+      if(to==="C") return c;
+      if(to==="F") return (c * 9/5) + 32;
+      if(to==="K") return c + 273.15;
+      return v;
+    }
+
+    // init
+    fillUnits(categoryEl.value);
+  </script>
+</body>
+</html>
